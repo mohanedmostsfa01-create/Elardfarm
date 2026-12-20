@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إدارة المزرعة - الأرض</title>
+  <style>
+    :root {
+      --bg: #f4f7f5;
+      --card: #ffffff;
+      --primary: #14532d;
+      --primary-light: #166534;
+      --accent: #eab308;
+      --danger: #b91c1c;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 76px; }
+    header { background: var(--primary); color: #fff; padding: 14px 16px; position: sticky; top: 0; z-index: 10; }
+    header h1 { margin: 0; font-size: 18px; }
+    header small { opacity: 0.85; font-size: 12px; }
+    main { padding: 14px; max-width: 900px; margin: 0 auto; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: right; }
+    th { background: #f8fafc; font-weight: 700; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-top: 8px; }
+    input, select { width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; margin-top: 4px; font-size: 14px; background: #fff; }
+    button { background: var(--primary); color: #fff; border: 0; border-radius: 8px; padding: 10px 14px; font-size: 14px; cursor: pointer; margin-top: 10px; }
+    button.secondary { background: #e2e8f0; color: var(--text); }
+    button.danger { background: var(--danger); padding: 5px 9px; font-size: 12px; margin: 0; }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr); z-index: 20; }
+    .nav button { background: none; color: var(--muted); border-radius: 0; margin: 0; padding: 10px 4px; font-size: 12px; font-weight: 600; }
+    .nav button.active { color: var(--primary); border-top: 3px solid var(--primary); }
+    .tab { display: none; }
+    .tab.active { display: block; }
+    .bar-wrap { margin-top: 8px; }
+    .bar-row { margin-bottom: 8px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; }
+    .bar-track { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--primary-light); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>إدارة المزرعة - الأرض</h1>
+    <small>تخزين محلي (أوفلاين) على الجهاز</small>
+  </header>
+
+  <main>
+    <!-- 1. Dashboard -->
+    <section id="tab-home" class="tab active">
+      <div class="grid-2">
+        <div class="card"><div class="kpi-label">إجمالي الإيرادات</div><div class="kpi-val" id="kpi-rev">0</div></div>
+        <div class="card"><div class="kpi-label">إجمالي المصروفات</div><div class="kpi-val" id="kpi-exp">0</div></div>
+        <div class="card"><div class="kpi-label">صافي الربح</div><div class="kpi-val" id="kpi-net">0</div></div>
+        <div class="card"><div class="kpi-label">الكمية المباعة (كجم)</div><div class="kpi-val" id="kpi-qty">0</div></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:15px;">ملخص المحاصيل</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>المحصول</th><th>إيرادات</th><th>كمية</th><th>مصروفات</th><th>الصافي</th></tr></thead>
+            <tbody id="summary-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:15px;">توزيع المصروفات حسب التصنيف</h3>
+        <div id="cat-bars" class="bar-wrap"></div>
+      </div>
+    </section>
+
+    <!-- 2. Sales -->
+    <section id="tab-sales" class="tab">
+      <div class="card">
+        <h3 style="margin:0;font-size:15px;">إضافة إنتاج / مبيعات</h3>
+        <label>التاريخ</label><input type="date" id="s-date" />
+        <label>المحصول</label><select id="s-crop"></select>
+        <div class="grid-2">
+          <div><label>الكمية (كجم)</label><input type="number" id="s-qty" step="any" /></div>
+          <div><label>السعر</label><input type="number" id="s-price" step="any" /></div>
+        </div>
+        <p style="font-size:13px;color:var(--muted);margin:8px 0 0;">الإجمالي المتوقع: <strong id="s-total">0</strong></p>
+        <button onclick="addSale()">حفظ العملية</button>
+      </div>
+
+      <div class="card">
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>التاريخ</th><th>المحصول</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th></th></tr></thead>
+            <tbody id="sales-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Ledger -->
+    <section id="tab-ledger" class="tab">
+      <div class="card">
+        <h3 style="margin:0;font-size:15px;">إضافة صرف / إيراد</h3>
+        <label>التاريخ</label><input type="date" id="l-date" />
+        <div class="grid-2">
+          <div>
+            <label>النوع</label>
+            <select id="l-type"><option value="مصروف">مصروف</option><option value="إيراد">إيراد</option></select>
+          </div>
+          <div><label>المحصول</label><select id="l-crop"></select></div>
+        </div>
+        <div class="grid-2">
+          <div><label>التصنيف</label><select id="l-cat"></select></div>
+          <div><label>المبلغ</label><input type="number" id="l-amount" step="any" /></div>
+        </div>
+        <label>البيان</label><input type="text" id="l-note" placeholder="مثال: تقليم" />
+        <button onclick="addLedger()">حفظ الحركة</button>
+      </div>
+
+      <div class="card">
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>التاريخ</th><th>النوع</th><th>المحصول</th><th>التصنيف</th><th>المبلغ</th><th>البيان</th><th></th></tr></thead>
+            <tbody id="ledger-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Settings -->
+    <section id="tab-settings" class="tab">
+      <div class="card">
+        <h3 style="margin:0;font-size:15px;">إضافة محصول جديد</h3>
+        <div class="row-actions">
+          <input type="text" id="new-crop" placeholder="اسم المحصول" style="flex:1;margin-top:0;" />
+          <button onclick="addCrop()" style="margin-top:0;">إضافة</button>
+        </div>
+        <ul id="crops-list" style="padding-right:18px;margin:10px 0 0;font-size:14px;"></ul>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0;font-size:15px;">نسخ احتياطي واستعادة</h3>
+        <div class="row-actions">
+          <button onclick="exportJSON()">تصدير JSON</button>
+          <button class="secondary" onclick="exportCSV()">تصدير CSV (إكسل)</button>
+          <button class="danger" onclick="resetData()" style="padding:10px 14px;font-size:14px;">إعادة ضبط</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="nav">
+    <button class="active" onclick="switchTab('home', this)">الرئيسية</button>
+    <button onclick="switchTab('sales', this)">إنتاج ومبيعات</button>
+    <button onclick="switchTab('ledger', this)">صرف وإيراد</button>
+    <button onclick="switchTab('settings', this)">التصنيفات</button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = "elard_farm_data_v1";
+    const defaultData = {
+      crops: ["عنب ايرلي", "عنب كريمسون", "تفاح", "مشمش", "خوخ", "برقوق"],
+      categories: ["عمالة", "أسمدة/ مبيدات", "إيجار", "كهرباء", "صيانة", "ري", "نقل", "مصروفات أخرى", "مبيعات اخرى", "إيرادات أخرى"],
+      sales: [
+        { id: 1, date: "2026-12-20", crop: "عنب ايرلي", qty: 100, price: 10 },
+        { id: 2, date: "2026-12-20", crop: "عنب ايرلي", qty: 300, price: 30 }
+      ],
+      ledger: [
+        { id: 1, date: "2026-12-20", type: "مصروف", crop: "عنب ايرلي", cat: "عمالة", amount: 40000, note: "تقليم" }
+      ]
+    };
+
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : structuredClone(defaultData);
+      } catch {
+        return structuredClone(defaultData);
+      }
+    }
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+    function fmt(n) { return Number(n || 0).toLocaleString("en-US"); }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      document.getElementById("tab-" + id).classList.add("active");
+      document.querySelectorAll(".nav button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    function updateSaleTotal() {
+      const q = Number(document.getElementById("s-qty").value || 0);
+      const p = Number(document.getElementById("s-price").value || 0);
+      document.getElementById("s-total").textContent = fmt(q * p);
+    }
+    document.getElementById("s-qty").addEventListener("input", updateSaleTotal);
+    document.getElementById("s-price").addEventListener("input", updateSaleTotal);
+
+    function addSale() {
+      const date = document.getElementById("s-date").value || new Date().toISOString().slice(0,10);
+      const crop = document.getElementById("s-crop").value;
+      const qty = Number(document.getElementById("s-qty").value);
+      const price = Number(document.getElementById("s-price").value);
+      if (!crop || qty <= 0 || price < 0) return alert("أدخل بيانات صحيحة");
+      state.sales.push({ id: Date.now(), date, crop, qty, price });
+      document.getElementById("s-qty").value = "";
+      document.getElementById("s-price").value = "";
+      updateSaleTotal();
+      saveState();
+    }
+    function deleteSale(id) {
+      state.sales = state.sales.filter(s => s.id !== id);
+      saveState();
+    }
+
+    function addLedger() {
+      const date = document.getElementById("l-date").value || new Date().toISOString().slice(0,10);
+      const type = document.getElementById("l-type").value;
+      const crop = document.getElementById("l-crop").value;
+      const cat = document.getElementById("l-cat").value;
+      const amount = Number(document.getElementById("l-amount").value);
+      const note = document.getElementById("l-note").value.trim();
+      if (!amount || amount <= 0) return alert("أدخل مبلغ صحيح");
+      state.ledger.push({ id: Date.now(), date, type, crop, cat, amount, note });
+      document.getElementById("l-amount").value = "";
+      document.getElementById("l-note").value = "";
+      saveState();
+    }
+    function deleteLedger(id) {
+      state.ledger = state.ledger.filter(l => l.id !== id);
+      saveState();
+    }
+
+    function addCrop() {
+      const inp = document.getElementById("new-crop");
+      const name = inp.value.trim();
+      if (!name) return;
+      if (!state.crops.includes(name)) state.crops.push(name);
+      inp.value = "";
+      saveState();
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "elard-backup.json";
+      a.click();
+    }
+
+    function exportCSV() {
+      const rows = [["النوع", "التاريخ", "المحصول", "التصنيف", "الكمية", "السعر", "المبلغ", "البيان"]];
+      state.sales.forEach(s => rows.push(["مبيعات", s.date, s.crop, "", s.qty, s.price, s.qty * s.price, ""]));
+      state.ledger.forEach(l => rows.push([l.type, l.date, l.crop, l.cat, "", "", l.amount, l.note]));
+      const csv = "\uFEFF" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "elard-report.csv";
+      a.click();
+    }
+
+    function resetData() {
+      if (!confirm("إعادة ضبط البيانات الافتراضية؟")) return;
+      state = structuredClone(defaultData);
+      saveState();
+    }
+
+    function renderAll() {
+      ["s-crop", "l-crop"].forEach(id => {
+        const el = document.getElementById(id);
+        const cur = el.value;
+        el.innerHTML = state.crops.map(c => `<option value="${c}">${c}</option>`).join("");
+        if (cur && state.crops.includes(cur)) el.value = cur;
+      });
+      const catEl = document.getElementById("l-cat");
+      const curCat = catEl.value;
+      catEl.innerHTML = state.categories.map(c => `<option value="${c}">${c}</option>`).join("");
+      if (curCat && state.categories.includes(curCat)) catEl.value = curCat;
+
+      document.getElementById("crops-list").innerHTML = state.crops.map(c => `<li>${c}</li>`).join("");
+
+      const salesRev = state.sales.reduce((sum, s) => sum + s.qty * s.price, 0);
+      const ledgerRev = state.ledger.filter(l => l.type === "إيراد").reduce((sum, l) => sum + l.amount, 0);
+      const totalExp = state.ledger.filter(l => l.type === "مصروف").reduce((sum, l) => sum + l.amount, 0);
+      const totalRev = salesRev + ledgerRev;
+      const totalQty = state.sales.reduce((sum, s) => sum + s.qty, 0);
+
+      document.getElementById("kpi-rev").textContent = fmt(totalRev);
+      document.getElementById("kpi-exp").textContent = fmt(totalExp);
+      document.getElementById("kpi-net").textContent = fmt(totalRev - totalExp);
+      document.getElementById("kpi-qty").textContent = fmt(totalQty);
+
+      document.getElementById("summary-body").innerHTML = state.crops.map(crop => {
+        const rev = state.sales.filter(s => s.crop === crop).reduce((a, s) => a + s.qty * s.price, 0)
+                  + state.ledger.filter(l => l.crop === crop && l.type === "إيراد").reduce((a, l) => a + l.amount, 0);
+        const qty = state.sales.filter(s => s.crop === crop).reduce((a, s) => a + s.qty, 0);
+        const exp = state.ledger.filter(l => l.crop === crop && l.type === "مصروف").reduce((a, l) => a + l.amount, 0);
+        return `<tr><td>${crop}</td><td>${fmt(rev)}</td><td>${fmt(qty)}</td><td>${fmt(exp)}</td><td>${fmt(rev - exp)}</td></tr>`;
+      }).join("");
+
+      const catTotals = {};
+      state.ledger.filter(l => l.type === "مصروف").forEach(l => {
+        catTotals[l.cat] = (catTotals[l.cat] || 0) + l.amount;
+      });
+      const maxCat = Math.max(1, ...Object.values(catTotals));
+      document.getElementById("cat-bars").innerHTML = Object.entries(catTotals).map(([cat, val]) => `
+        <div class="bar-row">
+          <div class="bar-label"><span>${cat}</span><span>${fmt(val)}</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${(val / maxCat) * 100}%"></div></div>
+        </div>
+      `).join("") || "<small style='color:var(--muted)'>لا توجد مصروفات بعد</small>";
+
+      document.getElementById("sales-body").innerHTML = state.sales.map(s => `
+        <tr>
+          <td>${s.date}</td><td>${s.crop}</td><td>${fmt(s.qty)}</td><td>${fmt(s.price)}</td><td>${fmt(s.qty * s.price)}</td>
+          <td><button class="danger" onclick="deleteSale(${s.id})">حذف</button></td>
+        </tr>
+      `).join("");
+
+      document.getElementById("ledger-body").innerHTML = state.ledger.map(l => `
+        <tr>
+          <td>${l.date}</td><td>${l.type}</td><td>${l.crop}</td><td>${l.cat}</td><td>${fmt(l.amount)}</td><td>${l.note || ""}</td>
+          <td><button class="danger" onclick="deleteLedger(${l.id})">حذف</button></td>
+        </tr>
+      `).join("");
+    }
+
+    document.getElementById("s-date").value = new Date().toISOString().slice(0,10);
+    document.getElementById("l-date").value = new Date().toISOString().slice(0,10);
+    renderAll();
+  </script>
+</body>
+</html>
